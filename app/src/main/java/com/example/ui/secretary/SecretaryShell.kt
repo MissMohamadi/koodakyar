@@ -2,45 +2,29 @@ package com.example.ui.secretary
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.model.ClinicSettings
 import com.example.data.model.UiState
-import com.example.ui.common.PastelBackdrop
-import com.example.ui.common.PastelFloatingBottomBar
-import com.example.ui.common.PastelNavItem
-import com.example.ui.theme.BerryPrimary
-import com.example.ui.theme.BerryPrimaryContainer
+import com.example.ui.common.LightBackendSheet
+import com.example.ui.common.MockupHotspot
+import com.example.ui.common.MockupPage
+import com.example.ui.theme.CreamBackground
 
-private enum class SecretaryDestination {
-    APPOINTMENTS, SETTINGS
+private enum class SecretarySheet {
+    NONE, APPOINTMENTS, SETTINGS
 }
 
 @Composable
@@ -60,7 +44,7 @@ fun SecretaryShell(
     val privacyChecks by vm.privacyChecks.collectAsStateWithLifecycle()
     val isCheckingPrivacy by vm.isCheckingPrivacy.collectAsStateWithLifecycle()
 
-    var currentTab by remember { mutableStateOf(SecretaryDestination.APPOINTMENTS) }
+    var activeSheet by remember { mutableStateOf(SecretarySheet.NONE) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(feedback) {
@@ -70,100 +54,97 @@ fun SecretaryShell(
         }
     }
 
-    if (currentTab != SecretaryDestination.APPOINTMENTS) {
-        BackHandler { currentTab = SecretaryDestination.APPOINTMENTS }
+    if (activeSheet != SecretarySheet.NONE) {
+        BackHandler { activeSheet = SecretarySheet.NONE }
     }
 
     val clinicSettings = (settingsState as? UiState.Success)?.data ?: ClinicSettings()
 
-    val navItems = remember {
-        listOf(
-            PastelNavItem(SecretaryDestination.APPOINTMENTS, "نوبت‌ها", Icons.Filled.CalendarMonth, "secretary_nav_appointments"),
-            PastelNavItem(SecretaryDestination.SETTINGS, "تنظیمات مطب", Icons.Filled.Settings, "secretary_nav_settings"),
-        )
+    Scaffold(
+        containerColor = CreamBackground,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            MockupPage(
+                drawableRes = R.drawable.screen_secretary_dashboard,
+                contentDescription = "پنل منشی مطب کودک‌یار",
+                imageAspectRatio = 852f / 1846f,
+            ) { w, h ->
+                // Top-left back/switch button -> switch role / sign out options in SecretaryAppointmentsScreen
+                MockupHotspot(
+                    frameW = w, frameH = h,
+                    x = 0.03f, y = 0.048f, w = 0.14f, h = 0.068f,
+                    contentDescription = "بازگشت و تغییر نقش",
+                    testTag = "secretary_back_role",
+                    onClick = onSwitchRole,
+                )
+                // Summary cards, search bar, filters, and appointment cards -> open live Firestore appointments sheet
+                MockupHotspot(
+                    frameW = w, frameH = h,
+                    x = 0.03f, y = 0.200f, w = 0.94f, h = 0.675f,
+                    contentDescription = "مدیریت نوبت‌های مطب",
+                    testTag = "secretary_appointments_area",
+                    onClick = { activeSheet = SecretarySheet.APPOINTMENTS },
+                )
+                // Bottom nav bar ("تنظیمات مطب" | "نوبت‌ها")
+                MockupHotspot(
+                    frameW = w, frameH = h,
+                    x = 0.04f, y = 0.892f, w = 0.45f, h = 0.082f,
+                    contentDescription = "تنظیمات مطب",
+                    testTag = "secretary_nav_settings",
+                    onClick = { activeSheet = SecretarySheet.SETTINGS },
+                )
+                MockupHotspot(
+                    frameW = w, frameH = h,
+                    x = 0.51f, y = 0.892f, w = 0.45f, h = 0.082f,
+                    contentDescription = "نوبت‌ها",
+                    testTag = "secretary_nav_appointments",
+                    onClick = { activeSheet = SecretarySheet.APPOINTMENTS },
+                )
+            }
+        }
     }
 
-    PastelBackdrop(modifier = Modifier.safeDrawingPadding()) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val useRail = maxWidth >= 600.dp
-
-            val screenContent: @Composable (Modifier) -> Unit = { contentModifier ->
-                Box(
-                    modifier = contentModifier.fillMaxSize(),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .widthIn(max = 640.dp),
-                    ) {
-                        when (currentTab) {
-                            SecretaryDestination.APPOINTMENTS -> SecretaryAppointmentsScreen(
-                                secretaryName = secretaryName,
-                                clinicSettings = clinicSettings,
-                                childrenState = childrenState,
-                                appointmentsState = appointmentsState,
-                                selectedDate = selectedDate,
-                                lockedTimes = lockedTimes,
-                                isSaving = isSaving,
-                                onSelectBookingDate = vm::selectBookingDate,
-                                onBookAppointment = vm::bookAppointment,
-                                onConfirmAppointment = vm::confirmAppointment,
-                                onMoveAppointment = vm::moveAppointment,
-                                onCancelAppointment = vm::cancelAppointment,
-                                onSwitchRole = onSwitchRole,
-                                onSignOut = onSignOut,
-                            )
-                            SecretaryDestination.SETTINGS -> SecretarySettingsScreen(
-                                settingsState = settingsState,
-                                isSaving = isSaving,
-                                privacyChecks = privacyChecks,
-                                isCheckingPrivacy = isCheckingPrivacy,
-                                onSaveSettings = vm::saveSettings,
-                                onRunPrivacyCheck = vm::runPrivacySelfCheck,
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (useRail) {
-                Row(modifier = Modifier.fillMaxSize()) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                    ) {
-                        navItems.forEach { item ->
-                            NavigationRailItem(
-                                selected = currentTab == item.destination,
-                                onClick = { currentTab = item.destination },
-                                icon = { Icon(item.icon, contentDescription = item.label) },
-                                label = { Text(item.label) },
-                            )
-                        }
-                    }
-                    Scaffold(
-                        containerColor = Color.Transparent,
-                        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                    ) { padding ->
-                        screenContent(Modifier.padding(padding))
-                    }
-                }
-            } else {
-                Scaffold(
-                    containerColor = Color.Transparent,
-                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                    bottomBar = {
-                        PastelFloatingBottomBar(
-                            items = navItems,
-                            selectedDestination = currentTab,
-                            onSelect = { currentTab = it },
-                            activeContainerColor = BerryPrimaryContainer,
-                            activeContentColor = BerryPrimary,
-                        )
+    if (activeSheet != SecretarySheet.NONE) {
+        LightBackendSheet(onDismiss = { activeSheet = SecretarySheet.NONE }) {
+            when (activeSheet) {
+                SecretarySheet.APPOINTMENTS -> SecretaryAppointmentsScreen(
+                    secretaryName = secretaryName,
+                    clinicSettings = clinicSettings,
+                    childrenState = childrenState,
+                    appointmentsState = appointmentsState,
+                    selectedDate = selectedDate,
+                    lockedTimes = lockedTimes,
+                    isSaving = isSaving,
+                    onSelectBookingDate = vm::selectBookingDate,
+                    onBookAppointment = vm::bookAppointment,
+                    onConfirmAppointment = vm::confirmAppointment,
+                    onMoveAppointment = vm::moveAppointment,
+                    onCancelAppointment = vm::cancelAppointment,
+                    onSwitchRole = {
+                        activeSheet = SecretarySheet.NONE
+                        onSwitchRole()
                     },
-                ) { padding ->
-                    screenContent(Modifier.padding(padding))
-                }
+                    onSignOut = {
+                        activeSheet = SecretarySheet.NONE
+                        onSignOut()
+                    },
+                )
+
+                SecretarySheet.SETTINGS -> SecretarySettingsScreen(
+                    settingsState = settingsState,
+                    isSaving = isSaving,
+                    privacyChecks = privacyChecks,
+                    isCheckingPrivacy = isCheckingPrivacy,
+                    onSaveSettings = vm::saveSettings,
+                    onRunPrivacyCheck = vm::runPrivacySelfCheck,
+                )
+
+                SecretarySheet.NONE -> Unit
             }
         }
     }

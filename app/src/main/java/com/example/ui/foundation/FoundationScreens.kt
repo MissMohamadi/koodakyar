@@ -2,7 +2,7 @@ package com.example.ui.foundation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,23 +27,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.filled.FamilyRestroom
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Vaccines
-import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -53,11 +51,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,13 +67,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,6 +79,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.core.auth.onGoogleSignInClicked
@@ -96,39 +92,19 @@ import com.example.data.model.ChildProfile
 import com.example.data.model.UiState
 import com.example.data.repository.FoundationOverview
 import com.example.data.repository.SecurityCheckItem
-import com.example.ui.common.PastelBackdrop
-import com.example.ui.common.PastelBrandLogo
-import com.example.ui.common.PastelHeartDivider
-import com.example.ui.common.PastelIllustration
-import com.example.ui.common.PastelOutlinedPillButton
-import com.example.ui.common.PastelPillButton
-import com.example.ui.common.PastelSparkleDashes
+import com.example.ui.common.MockupHotspot
+import com.example.ui.common.MockupPage
 import com.example.ui.theme.BerryPrimary
-import com.example.ui.theme.BerryPrimaryContainer
-import com.example.ui.theme.PastelBlobMint
-import com.example.ui.theme.PastelBlobPeach
-import com.example.ui.theme.PastelBlobPink
+import com.example.ui.theme.CreamBackground
+import com.example.ui.theme.LavenderTertiary
 import com.example.ui.theme.PastelLavenderBorder
-import com.example.ui.theme.PastelLavenderCard
-import com.example.ui.theme.PastelLavenderInk
 import com.example.ui.theme.PastelMintBorder
-import com.example.ui.theme.PastelMintCard
-import com.example.ui.theme.PastelMintInk
 import com.example.ui.theme.PastelPeachBorder
-import com.example.ui.theme.PastelPeachCard
-import com.example.ui.theme.PastelPeachInk
 import com.example.ui.theme.PlumOnBackground
 import com.example.ui.theme.StatusError
 import com.example.ui.theme.StatusErrorContainer
 import com.example.ui.theme.StatusSuccess
 import com.example.ui.theme.StatusSuccessContainer
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.unit.sp
 
 @Composable
 fun AuthScreen(
@@ -141,218 +117,133 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    PastelBackdrop(modifier = Modifier.safeDrawingPadding()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 520.dp)
-                .align(Alignment.Center)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Spacer(Modifier.height(10.dp))
-                PastelBrandLogo(showSubtitle = true)
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "با کودک‌یار، سلامت و رشد فرزندتان\nرا بهتر همراهی کنید.",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = PlumOnBackground,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 26.sp,
-                )
-                Spacer(Modifier.height(6.dp))
-                PastelHeartDivider(tint = BerryPrimary.copy(alpha = 0.55f))
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            // Watercolor illustration framed with gentle pastel waves underneath
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+    MockupPage(
+        drawableRes = R.drawable.screen_auth_splash,
+        contentDescription = "صفحه خوش‌آمدگویی کودک‌یار",
+        imageAspectRatio = 853f / 1844f,
+    ) { w, h ->
+        if (errorMessage != null) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Surface(
-                    shape = RoundedCornerShape(30.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
-                    shadowElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    PastelIllustration(
-                        resId = R.drawable.img_hero_pediatric_care_1798321550466,
-                        contentDescription = "تصویر پزشک اطفال همراه کودک و عروسک",
-                        contentScale = ContentScale.Crop,
-                        maxDecodePx = 800,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(250.dp),
-                    )
-                }
-
-                // Soft pastel mint-peach wave ribbon matching the splash artwork
-                Canvas(
+                    color = StatusErrorContainer.copy(alpha = 0.96f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, StatusError.copy(alpha = 0.35f)),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(34.dp),
+                        .offset(x = w * 0.08f, y = h * 0.745f)
+                        .size(width = w * 0.84f, height = h * 0.07f),
                 ) {
-                    val w = size.width
-                    val h = size.height
-                    val waveMint = Path().apply {
-                        moveTo(0f, h * 0.45f)
-                        cubicTo(w * 0.25f, h * 0.05f, w * 0.60f, h * 0.85f, w, h * 0.30f)
-                        lineTo(w, h)
-                        cubicTo(w * 0.65f, h * 0.95f, w * 0.30f, h * 0.35f, 0f, h * 0.80f)
-                        close()
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ErrorOutline,
+                            contentDescription = "خطا",
+                            tint = StatusError,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = errorMessage ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = StatusError,
+                            maxLines = 2,
+                        )
                     }
-                    val wavePeach = Path().apply {
-                        moveTo(w * 0.45f, h * 0.52f)
-                        cubicTo(w * 0.72f, h * 0.15f, w * 0.88f, h * 0.20f, w, h * 0.45f)
-                        lineTo(w, h * 0.82f)
-                        cubicTo(w * 0.82f, h * 0.60f, w * 0.62f, h * 0.82f, w * 0.45f, h * 0.52f)
-                        close()
-                    }
-                    drawPath(waveMint, color = PastelBlobMint.copy(alpha = 0.85f))
-                    drawPath(wavePeach, color = PastelBlobPeach.copy(alpha = 0.75f))
                 }
             }
+        }
 
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
+        // Hotspot over the "شروع کنید" pill button in the mockup
+        MockupHotspot(
+            frameW = w,
+            frameH = h,
+            x = 0.24f,
+            y = 0.835f,
+            w = 0.52f,
+            h = 0.080f,
+            contentDescription = "شروع کنید - ورود با حساب گوگل",
+            testTag = "google_sign_in_button",
+            cornerRadius = 32.dp,
+            enabled = !isLoading,
+            onClick = {
+                errorMessage = null
+                isLoading = true
+                onGoogleSignInClicked(
+                    context = context,
+                    credentialManager = credentialManager,
+                    onAuthSuccess = {
+                        isLoading = false
+                        onAuthSuccess()
+                    },
+                    onAuthError = { msg ->
+                        isLoading = false
+                        errorMessage = msg
+                    },
+                    scope = scope,
+                    onAuthCancelled = { isLoading = false },
+                )
+            },
+        )
+
+        if (isLoading) {
+            Surface(
+                color = BerryPrimary.copy(alpha = 0.94f),
+                shape = RoundedCornerShape(32.dp),
+                modifier = Modifier
+                    .offset(x = w * 0.25f, y = h * 0.838f)
+                    .size(width = w * 0.50f, height = h * 0.074f),
             ) {
-                if (errorMessage != null) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 10.dp),
-                        color = StatusErrorContainer,
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, StatusError.copy(alpha = 0.3f)),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ErrorOutline,
-                                contentDescription = "خطا",
-                                tint = StatusError,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = errorMessage ?: "",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = StatusError,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(6.dp))
-
-                // Wide berry-pink CTA pill button flanked by sparkle dashes
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PastelSparkleDashes(isLeftSide = false)
-                    Spacer(Modifier.width(10.dp))
-                    Button(
-                        onClick = {
-                            errorMessage = null
-                            isLoading = true
-                            onGoogleSignInClicked(
-                                context = context,
-                                credentialManager = credentialManager,
-                                onAuthSuccess = {
-                                    isLoading = false
-                                    onAuthSuccess()
-                                },
-                                onAuthError = { msg ->
-                                    isLoading = false
-                                    errorMessage = msg
-                                },
-                                scope = scope,
-                                onAuthCancelled = { isLoading = false },
-                            )
-                        },
-                        enabled = !isLoading,
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = BerryPrimary,
-                            contentColor = Color.White,
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
-                        modifier = Modifier
-                            .widthIn(min = 210.dp, max = 270.dp)
-                            .height(58.dp)
-                            .testTag("google_sign_in_button"),
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp,
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = "در حال ورود...",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        } else {
-                            Text(
-                                text = "شروع کنید",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    PastelSparkleDashes(isLeftSide = true)
-                }
-
-                // Developer credit link right under the Start button
-                Box(
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(50))
-                        .testTag("novacode_credit_link")
-                        .semantics {
-                            contentDescription = "توسعه و اجرا توسط نواکد - باز کردن وب‌سایت"
-                        }
-                        .clickable(role = Role.Button) {
-                            runCatching { uriHandler.openUri("https://missmohamadi.github.io/") }
-                        }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "توسعه و اجرا توسط نواکد",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFF6B3E94),
-                        textDecoration = TextDecoration.Underline,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
+                        text = "در حال ورود...",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
+            }
+        }
+
+        // Clickable NovaCode developer credit directly under "شروع کنید"
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Box(
+                modifier = Modifier
+                    .offset(x = w * 0.14f, y = h * 0.916f)
+                    .width(w * 0.72f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(50))
+                    .testTag("novacode_credit_link")
+                    .semantics {
+                        contentDescription = "توسعه و اجرا توسط نواکد - باز کردن وب‌سایت"
+                    }
+                    .clickable(role = Role.Button) {
+                        runCatching { uriHandler.openUri("https://missmohamadi.github.io/") }
+                    },
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Text(
+                    text = "توسعه و اجرا توسط نواکد",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = Color(0xFF6B3E94),
+                    textDecoration = TextDecoration.Underline,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
         }
     }
@@ -375,315 +266,266 @@ fun RolePickerScreen(
 
     var selectedRole by remember(currentRole) { mutableStateOf(currentRole ?: AppRole.DOCTOR) }
 
-    PastelBackdrop(modifier = Modifier.safeDrawingPadding()) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.TopCenter,
+    MockupPage(
+        drawableRes = R.drawable.screen_role_picker,
+        contentDescription = "انتخاب نقش کاربری در کودک‌یار",
+        imageAspectRatio = 852f / 1846f,
+    ) { w, h ->
+        // Top-left compact Sign Out button over empty pastel wave corner
+        Surface(
+            shape = CircleShape,
+            color = CreamBackground.copy(alpha = 0.88f),
+            border = BorderStroke(1.dp, PastelLavenderBorder),
+            modifier = Modifier
+                .offset(x = w * 0.03f, y = h * 0.038f)
+                .size(48.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            IconButton(
+                onClick = onSignOut,
+                modifier = Modifier.testTag("role_picker_sign_out_button"),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Logout,
+                    contentDescription = "خروج از حساب",
+                    tint = LavenderTertiary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+
+        // Top-right Back button when switching roles from an active dashboard
+        if (canCancel && !isBusy) {
+            Surface(
+                shape = CircleShape,
+                color = CreamBackground.copy(alpha = 0.88f),
+                border = BorderStroke(1.dp, PastelMintBorder),
+                modifier = Modifier
+                    .offset(x = w * 0.85f, y = h * 0.038f)
+                    .size(48.dp),
+            ) {
+                IconButton(
+                    onClick = onCancel,
+                    modifier = Modifier.testTag("cancel_role_picker_button"),
                 ) {
-                    if (!userEmail.isNullOrBlank()) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Text(
-                                text = userEmail,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            )
-                        }
-                    } else {
-                        Spacer(Modifier.width(1.dp))
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        IconButton(
-                            onClick = onSignOut,
-                            modifier = Modifier.testTag("role_picker_sign_out_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Logout,
-                                contentDescription = "خروج از حساب",
-                                tint = MaterialTheme.colorScheme.tertiary,
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "بازگشت به صفحه اصلی",
+                        tint = PlumOnBackground,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
+            }
+        }
 
-                PastelBrandLogo(showSubtitle = true, compact = false)
+        if (!userEmail.isNullOrBlank()) {
+            Surface(
+                color = CreamBackground.copy(alpha = 0.85f),
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, PastelPeachBorder),
+                modifier = Modifier
+                    .offset(x = w * 0.22f, y = h * 0.94f)
+                    .size(width = w * 0.56f, height = h * 0.034f),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = userEmail,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PlumOnBackground.copy(alpha = 0.78f),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
 
-                // Soft pink pill title flanked by pastel sparkles
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
+        if (errorMessage != null) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Surface(
+                    color = StatusErrorContainer,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .offset(x = w * 0.06f, y = h * 0.79f)
+                        .size(width = w * 0.88f, height = h * 0.055f),
                 ) {
-                    PastelSparkleDashes(isLeftSide = false)
-                    Spacer(Modifier.width(8.dp))
-                    Surface(
-                        color = BerryPrimaryContainer,
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Text(
-                            text = "نقش خود را انتخاب کنید",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = PlumOnBackground,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    PastelSparkleDashes(isLeftSide = true)
-                }
-
-                if (errorMessage != null) {
-                    Surface(
-                        color = StatusErrorContainer,
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                    Box(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = errorMessage,
                             style = MaterialTheme.typography.bodySmall,
                             color = StatusError,
-                            modifier = Modifier.padding(12.dp),
+                            maxLines = 2,
                         )
                     }
                 }
+            }
+        }
 
-                RoleSelectionCard(
-                    role = AppRole.PARENT,
-                    illustrationRes = R.drawable.img_role_parent_1798321550549,
-                    illustrationDesc = "تصویر مادر و کودک",
-                    cardColor = PastelMintCard,
-                    borderColor = PastelMintBorder,
-                    inkColor = PastelMintInk,
-                    description = "مشاهده پرونده فرزندتان و پیگیری روند رشد او",
-                    selected = selectedRole == AppRole.PARENT,
-                    isCurrentActive = currentRole == AppRole.PARENT,
-                    enabled = !isBusy,
-                    testTag = "select_role_parent",
-                    onClick = { selectedRole = AppRole.PARENT },
-                )
+        // Visual selection border & synced radio dot for Parent / Doctor / Secretary cards
+        RoleSelectionOverlayRing(
+            frameW = w,
+            frameH = h,
+            y = 0.342f,
+            selected = selectedRole == AppRole.PARENT,
+            borderColor = LavenderTertiary,
+            fillBg = Color(0xFFE0F3EA),
+        )
+        RoleSelectionOverlayRing(
+            frameW = w,
+            frameH = h,
+            y = 0.500f,
+            selected = selectedRole == AppRole.DOCTOR,
+            borderColor = LavenderTertiary,
+            fillBg = Color(0xFFFDEBD9),
+        )
+        RoleSelectionOverlayRing(
+            frameW = w,
+            frameH = h,
+            y = 0.658f,
+            selected = selectedRole == AppRole.SECRETARY,
+            borderColor = LavenderTertiary,
+            fillBg = Color(0xFFF1E6FC),
+        )
 
-                RoleSelectionCard(
-                    role = AppRole.DOCTOR,
-                    illustrationRes = R.drawable.img_role_doctor_1798321550719,
-                    illustrationDesc = "تصویر پزشک اطفال",
-                    cardColor = PastelPeachCard,
-                    borderColor = PastelPeachBorder,
-                    inkColor = PastelPeachInk,
-                    description = "ثبت معاینه، مدیریت بیماران و پیگیری رشد کودکان",
-                    selected = selectedRole == AppRole.DOCTOR,
-                    isCurrentActive = currentRole == AppRole.DOCTOR,
-                    enabled = !isBusy,
-                    testTag = "select_role_doctor",
-                    onClick = { selectedRole = AppRole.DOCTOR },
-                )
+        // Interactive hotspots over each role card
+        MockupHotspot(
+            frameW = w,
+            frameH = h,
+            x = 0.04f,
+            y = 0.342f,
+            w = 0.92f,
+            h = 0.145f,
+            contentDescription = "انتخاب نقش والد",
+            testTag = "select_role_parent",
+            cornerRadius = 26.dp,
+            enabled = !isBusy,
+            onClick = { selectedRole = AppRole.PARENT },
+        )
+        MockupHotspot(
+            frameW = w,
+            frameH = h,
+            x = 0.04f,
+            y = 0.500f,
+            w = 0.92f,
+            h = 0.145f,
+            contentDescription = "انتخاب نقش پزشک",
+            testTag = "select_role_doctor",
+            cornerRadius = 26.dp,
+            enabled = !isBusy,
+            onClick = { selectedRole = AppRole.DOCTOR },
+        )
+        MockupHotspot(
+            frameW = w,
+            frameH = h,
+            x = 0.04f,
+            y = 0.658f,
+            w = 0.92f,
+            h = 0.145f,
+            contentDescription = "انتخاب نقش منشی",
+            testTag = "select_role_secretary",
+            cornerRadius = 26.dp,
+            enabled = !isBusy,
+            onClick = { selectedRole = AppRole.SECRETARY },
+        )
 
-                RoleSelectionCard(
-                    role = AppRole.SECRETARY,
-                    illustrationRes = R.drawable.img_role_secretary_1798321550070,
-                    illustrationDesc = "تصویر منشی مطب",
-                    cardColor = PastelLavenderCard,
-                    borderColor = PastelLavenderBorder,
-                    inkColor = PastelLavenderInk,
-                    description = "مدیریت نوبت‌ها و پیگیری مراجعه‌کنندگان",
-                    selected = selectedRole == AppRole.SECRETARY,
-                    isCurrentActive = currentRole == AppRole.SECRETARY,
-                    enabled = !isBusy,
-                    testTag = "select_role_secretary",
-                    onClick = { selectedRole = AppRole.SECRETARY },
-                )
+        // Confirm button hotspot ("تأیید و ادامه")
+        MockupHotspot(
+            frameW = w,
+            frameH = h,
+            x = 0.24f,
+            y = 0.823f,
+            w = 0.52f,
+            h = 0.080f,
+            contentDescription = "تأیید و ادامه",
+            testTag = "confirm_role_button",
+            cornerRadius = 32.dp,
+            enabled = !isBusy,
+            onClick = { onSelectRole(selectedRole) },
+        )
 
-                Spacer(Modifier.height(4.dp))
-
-                if (isBusy) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.5.dp,
-                            color = BerryPrimary,
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "در حال تنظیم نقش و آماده‌سازی پنل...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PlumOnBackground,
-                        )
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        PastelSparkleDashes(isLeftSide = false)
-                        Spacer(Modifier.width(10.dp))
-                        Button(
-                            onClick = { onSelectRole(selectedRole) },
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = BerryPrimary,
-                                contentColor = Color.White,
-                            ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
-                            modifier = Modifier
-                                .widthIn(min = 210.dp, max = 260.dp)
-                                .height(56.dp)
-                                .testTag("confirm_role_button"),
-                        ) {
-                            Text(
-                                text = "تأیید و ادامه",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        PastelSparkleDashes(isLeftSide = true)
-                    }
-                }
-
-                if (canCancel && !isBusy) {
-                    PastelOutlinedPillButton(
-                        text = "بازگشت به صفحه اصلی",
-                        onClick = onCancel,
-                        modifier = Modifier
-                            .fillMaxWidth(0.72f)
-                            .testTag("cancel_role_picker_button"),
+        if (isBusy) {
+            Surface(
+                color = BerryPrimary.copy(alpha = 0.95f),
+                shape = RoundedCornerShape(32.dp),
+                modifier = Modifier
+                    .offset(x = w * 0.245f, y = h * 0.826f)
+                    .size(width = w * 0.51f, height = h * 0.074f),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "در حال آماده‌سازی...",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
-
-                PastelHeartDivider()
             }
         }
     }
 }
 
 @Composable
-private fun RoleSelectionCard(
-    role: AppRole,
-    illustrationRes: Int,
-    illustrationDesc: String,
-    cardColor: Color,
-    borderColor: Color,
-    inkColor: Color,
-    description: String,
+private fun RoleSelectionOverlayRing(
+    frameW: androidx.compose.ui.unit.Dp,
+    frameH: androidx.compose.ui.unit.Dp,
+    y: Float,
     selected: Boolean,
-    isCurrentActive: Boolean,
-    enabled: Boolean,
-    testTag: String,
-    onClick: () -> Unit,
+    borderColor: Color,
+    fillBg: Color,
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .testTag(testTag),
-        shape = RoundedCornerShape(26.dp),
-        color = cardColor,
-        shadowElevation = if (selected) 2.dp else 0.dp,
-        border = BorderStroke(
-            width = if (selected) 2.2.dp else 1.2.dp,
-            color = if (selected) MaterialTheme.colorScheme.tertiary else borderColor,
-        ),
-    ) {
-        // In RTL Row: Radio sits on far right, title+desc in center, illustration on far left (exact mockup order)
-        Row(
+    if (selected) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .offset(x = frameW * 0.042f, y = frameH * y)
+                .size(width = frameW * 0.916f, height = frameH * 0.141f)
+                .border(2.5.dp, borderColor.copy(alpha = 0.85f), RoundedCornerShape(24.dp)),
+        )
+    }
+
+    // Dynamic radio indicator painted over the right-side radio spot of each card
+    val radioCenterY = y + 0.036f
+    Box(
+        modifier = Modifier
+            .offset(x = frameW * 0.863f, y = frameH * radioCenterY)
+            .size(frameW * 0.064f)
+            .clip(CircleShape)
+            .background(fillBg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize(0.86f)
+                .clip(CircleShape)
+                .background(Color.White)
+                .border(
+                    width = if (selected) 2.5.dp else 1.5.dp,
+                    color = if (selected) borderColor else Color(0xFFB8C0CC),
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = if (selected) Icons.Filled.RadioButtonChecked else Icons.Filled.RadioButtonUnchecked,
-                contentDescription = if (selected) "انتخاب شده" else "انتخاب نشده",
-                tint = if (selected) MaterialTheme.colorScheme.tertiary else inkColor.copy(alpha = 0.45f),
-                modifier = Modifier.size(26.dp),
-            )
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = role.labelFa,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = inkColor,
-                    )
-                    if (isCurrentActive) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                            shape = RoundedCornerShape(50),
-                        ) {
-                            Text(
-                                text = "فعلی",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = inkColor,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = inkColor.copy(alpha = 0.9f),
-                )
-            }
-
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.surface),
-                modifier = Modifier.size(width = 104.dp, height = 94.dp),
-            ) {
-                PastelIllustration(
-                    resId = illustrationRes,
-                    contentDescription = illustrationDesc,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize(0.54f)
+                        .clip(CircleShape)
+                        .background(borderColor),
                 )
             }
         }
     }
 }
+
 
 @Composable
 fun FoundationHubScreen(
