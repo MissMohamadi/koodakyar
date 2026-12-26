@@ -1,0 +1,6 @@
+{
+  "name": "کودک‌یار",
+  "description": "اپلیکیشن مدیریت مطب متخصص اطفال با تقویم جلالی، نمودار رشد، واکسیناسیون، نوبت‌دهی و تفکیک کامل نقش‌های والد، پزشک و منشی",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

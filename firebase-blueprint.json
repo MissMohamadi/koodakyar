@@ -1,0 +1,215 @@
+{
+  "entities": {
+    "UserRole": {
+      "title": "UserRole",
+      "description": "Role profile stored in Firestore for database-level RBAC (parent, doctor, secretary).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "role": { "type": "string", "enum": ["parent", "doctor", "secretary"] },
+        "displayName": { "type": "string", "description": "Persian display name." },
+        "email": { "type": "string", "description": "Email from Google Sign-In." },
+        "demoParentKey": { "type": "string", "description": "Optional demo parent family key." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." }
+      },
+      "required": ["uid", "role", "displayName", "createdAt", "updatedAt"]
+    },
+    "Child": {
+      "title": "Child",
+      "description": "Child profile linked to a parent UID.",
+      "type": "object",
+      "properties": {
+        "parentUid": { "type": "string" },
+        "parentName": { "type": "string" },
+        "name": { "type": "string" },
+        "sex": { "type": "string", "enum": ["boy", "girl"] },
+        "birthGregorian": { "type": "string", "description": "ISO YYYY-MM-DD." },
+        "birthJalali": { "type": "string", "description": "Jalali YYYY/MM/DD." },
+        "bloodType": { "type": "string", "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "unknown"] },
+        "allergies": { "type": "string" },
+        "chronicConditions": { "type": "string" },
+        "demoSeed": { "type": "boolean" },
+        "demoParentKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentUid", "parentName", "name", "sex", "birthGregorian", "birthJalali", "bloodType", "allergies", "chronicConditions", "createdAt", "updatedAt"]
+    },
+    "GrowthRecord": {
+      "title": "GrowthRecord",
+      "description": "Child weight, height, and head circumference measurement.",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "parentUid": { "type": "string" },
+        "recordedGregorian": { "type": "string" },
+        "recordedJalali": { "type": "string" },
+        "ageMonths": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "heightCm": { "type": "number" },
+        "headCm": { "type": "number" },
+        "note": { "type": "string" },
+        "demoSeed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["childId", "parentUid", "recordedGregorian", "recordedJalali", "ageMonths", "createdAt", "updatedAt"]
+    },
+    "VaccineTemplate": {
+      "title": "VaccineTemplate",
+      "description": "Doctor-editable vaccine schedule item, flagged as sample data until verified.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "targetAgeMonths": { "type": "integer" },
+        "doseLabel": { "type": "string" },
+        "description": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "sampleData": { "type": "boolean" },
+        "verifiedByDoctor": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "targetAgeMonths", "doseLabel", "description", "sortOrder", "sampleData", "verifiedByDoctor", "createdAt", "updatedAt"]
+    },
+    "VaccineEvent": {
+      "title": "VaccineEvent",
+      "description": "Per-child vaccine completion record.",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "parentUid": { "type": "string" },
+        "vaccineId": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "completedJalali": { "type": "string" },
+        "completedGregorian": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["childId", "parentUid", "vaccineId", "completed", "createdAt", "updatedAt"]
+    },
+    "ClinicSettings": {
+      "title": "ClinicSettings",
+      "description": "Single clinic working days (Sat=0..Fri=6), hours, slot length, and Jalali holidays.",
+      "type": "object",
+      "properties": {
+        "clinicName": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "workingDays": { "type": "array", "description": "0=Saturday..6=Friday." },
+        "startTimeHHmm": { "type": "string" },
+        "endTimeHHmm": { "type": "string" },
+        "slotLengthMinutes": { "type": "integer" },
+        "holidaysJalali": { "type": "array" },
+        "updatedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clinicName", "doctorName", "workingDays", "startTimeHHmm", "endTimeHHmm", "slotLengthMinutes", "holidaysJalali", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Booked clinic appointment synchronized atomically with /slotLocks/{slotKey}.",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "childName": { "type": "string" },
+        "parentUid": { "type": "string" },
+        "parentName": { "type": "string" },
+        "gregorianDate": { "type": "string" },
+        "jalaliDate": { "type": "string" },
+        "timeHHmm": { "type": "string" },
+        "slotKey": { "type": "string", "description": "Deterministic YYYY-MM-DD_HHmm key." },
+        "slotEpochMillis": { "type": "integer" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "in_visit", "completed", "cancelled", "no_show"] },
+        "demoSeed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["childId", "childName", "parentUid", "parentName", "gregorianDate", "jalaliDate", "timeHHmm", "slotKey", "slotEpochMillis", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "SlotLock": {
+      "title": "SlotLock",
+      "description": "Atomic unique lock preventing double booking for a date/time slot.",
+      "type": "object",
+      "properties": {
+        "appointmentId": { "type": "string" },
+        "parentUid": { "type": "string" },
+        "gregorianDate": { "type": "string" },
+        "timeHHmm": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appointmentId", "parentUid", "gregorianDate", "timeHHmm", "createdAt"]
+    },
+    "Visit": {
+      "title": "Visit",
+      "description": "Parent-visible visit summary (symptoms, parent instructions, typed medicines).",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "childName": { "type": "string" },
+        "parentUid": { "type": "string" },
+        "appointmentId": { "type": "string" },
+        "visitGregorian": { "type": "string" },
+        "visitJalali": { "type": "string" },
+        "symptoms": { "type": "string" },
+        "parentInstructions": { "type": "string" },
+        "medicinesText": { "type": "string", "description": "Manually typed medicines and doses (no auto-calculation)." },
+        "doctorName": { "type": "string" },
+        "demoSeed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["childId", "childName", "parentUid", "visitGregorian", "visitJalali", "symptoms", "parentInstructions", "medicinesText", "doctorName", "createdAt", "updatedAt"]
+    },
+    "VisitPrivate": {
+      "title": "VisitPrivate",
+      "description": "Doctor-only confidential clinical notes and diagnosis. Never readable by parents or secretary.",
+      "type": "object",
+      "properties": {
+        "visitId": { "type": "string" },
+        "childId": { "type": "string" },
+        "doctorUid": { "type": "string" },
+        "diagnosis": { "type": "string" },
+        "privateNote": { "type": "string" },
+        "demoSeed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["visitId", "childId", "doctorUid", "diagnosis", "privateNote", "createdAt", "updatedAt"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "In-app reminder for a parent regarding appointments or vaccines.",
+      "type": "object",
+      "properties": {
+        "parentUid": { "type": "string" },
+        "childId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "reminderType": { "type": "string", "enum": ["appointment", "vaccine", "general"] },
+        "dueJalali": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "demoSeed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentUid", "title", "message", "reminderType", "dueJalali", "readFlag", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/userRoles/{uid}": { "schema": { "$ref": "UserRole" }, "description": "Active user role profile for DB-enforced RBAC." },
+    "/children/{childId}": { "schema": { "$ref": "Child" }, "description": "Children managed by parents." },
+    "/growthRecords/{recordId}": { "schema": { "$ref": "GrowthRecord" }, "description": "Child growth measurements." },
+    "/vaccineTemplates/{vaccineId}": { "schema": { "$ref": "VaccineTemplate" }, "description": "Doctor-editable vaccine schedule templates." },
+    "/vaccineEvents/{eventId}": { "schema": { "$ref": "VaccineEvent" }, "description": "Per-child vaccine completion records." },
+    "/clinicConfig/{docId}": { "schema": { "$ref": "ClinicSettings" }, "description": "Clinic schedule settings (docId='settings')." },
+    "/appointments/{appointmentId}": { "schema": { "$ref": "Appointment" }, "description": "Appointments with atomic slot locks and future-date checks." },
+    "/slotLocks/{slotKey}": { "schema": { "$ref": "SlotLock" }, "description": "Deterministic double-booking prevention locks." },
+    "/visits/{visitId}": { "schema": { "$ref": "Visit" }, "description": "Parent-visible visit summaries." },
+    "/visitPrivate/{visitId}": { "schema": { "$ref": "VisitPrivate" }, "description": "Doctor-only confidential diagnosis and private notes." },
+    "/reminders/{reminderId}": { "schema": { "$ref": "Reminder" }, "description": "In-app reminders." }
+  }
+}

@@ -1,0 +1,414 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Helper Primitives ----
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidTs(val) {
+      return val is timestamp && val <= request.time;
+    }
+    function roleDocPath(uid) {
+      return /databases/$(database)/documents/userRoles/$(uid);
+    }
+    function hasRole(expectedRole) {
+      return isSignedIn() &&
+             exists(roleDocPath(request.auth.uid)) &&
+             get(roleDocPath(request.auth.uid)).data.role == expectedRole;
+    }
+    function isDoctor() { return hasRole('doctor'); }
+    function isSecretary() { return hasRole('secretary'); }
+    function isStaff() { return isDoctor() || isSecretary(); }
+
+    // ---- Validation Helpers ----
+    function isValidUserRole(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.role in ['parent', 'doctor', 'secretary'] &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 120)) &&
+             (!('demoParentKey' in data) || data.demoParentKey == null || (data.demoParentKey is string && data.demoParentKey.size() <= 40)) &&
+             isValidTs(data.createdAt) && isValidTs(data.updatedAt);
+    }
+
+    function isValidChild(data) {
+      return data.parentUid is string && data.parentUid.size() >= 1 && data.parentUid.size() <= 128 &&
+             data.parentName is string && data.parentName.size() >= 1 && data.parentName.size() <= 80 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.sex in ['boy', 'girl'] &&
+             data.birthGregorian is string && data.birthGregorian.size() == 10 &&
+             data.birthJalali is string && data.birthJalali.size() >= 8 && data.birthJalali.size() <= 10 &&
+             data.bloodType in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'] &&
+             data.allergies is string && data.allergies.size() <= 300 &&
+             data.chronicConditions is string && data.chronicConditions.size() <= 300 &&
+             (!('demoSeed' in data) || data.demoSeed == null || data.demoSeed is bool) &&
+             (!('demoParentKey' in data) || data.demoParentKey == null || (data.demoParentKey is string && data.demoParentKey.size() <= 40)) &&
+             isValidTs(data.createdAt) && isValidTs(data.updatedAt);
+    }
+
+    function isValidGrowthRecord(data) {
+      return data.childId is string && isValidId(data.childId) &&
+             data.parentUid is string && data.parentUid.size() >= 1 && data.parentUid.size() <= 128 &&
+             data.recordedGregorian is string && data.recordedGregorian.size() == 10 &&
+             data.recordedJalali is string && data.recordedJalali.size() >= 8 && data.recordedJalali.size() <= 10 &&
+             data.ageMonths is number && data.ageMonths >= 0 && data.ageMonths <= 240 &&
+             (!('weightKg' in data) || data.weightKg == null || (data.weightKg is number && data.weightKg >= 0.5 && data.weightKg <= 150)) &&
+             (!('heightCm' in data) || data.heightCm == null || (data.heightCm is number && data.heightCm >= 30 && data.heightCm <= 220)) &&
+             (!('headCm' in data) || data.headCm == null || (data.headCm is number && data.headCm >= 20 && data.headCm <= 70)) &&
+             (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 200)) &&
+             (!('demoSeed' in data) || data.demoSeed == null || data.demoSeed is bool) &&
+             isValidTs(data.createdAt) && isValidTs(data.updatedAt);
+    }
+
+    function isValidVaccineTemplate(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.targetAgeMonths is number && data.targetAgeMonths >= 0 && data.targetAgeMonths <= 216 &&
+             data.doseLabel is string && data.doseLabel.size() >= 1 && data.doseLabel.size() <= 60 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 200 &&
+             data.sampleData is bool &&
+             data.verifiedByDoctor is bool &&
+             isValidTs(data.createdAt) && isValidTs(data.updatedAt);
+    }
+
+    function isValidVaccineEvent(data) {
+      return data.childId is string && isValidId(data.childId) &&
+             data.parentUid is string && data.parentUid.size() >= 1 && data.parentUid.size() <= 128 &&
+             data.vaccineId is string && isValidId(data.vaccineId) &&
+             data.completed is bool &&
+             (!('completedJalali' in data) || data.completedJalali == null || (data.completedJalali is string && data.completedJalali.size() <= 10)) &&
+             (!('completedGregorian' in data) || data.completedGregorian == null || (data.completedGregorian is string && data.completedGregorian.size() <= 10)) &&
+             (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 200)) &&
+             isValidTs(data.createdAt) && isValidTs(data.updatedAt);
+    }
+
+    function isValidClinicSettings(data) {
+      return data.clinicName is string && data.clinicName.size() >= 1 && data.clinicName.size() <= 100 &&
+             data.doctorName is string && data.doctorName.size() >= 1 && data.doctorName.size() <= 80 &&
+             data.workingDays is list && data.workingDays.size() >= 1 && data.workingDays.size() <= 7 &&
+             data.startTimeHHmm is string && data.startTimeHHmm.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+             data.endTimeHHmm is string && data.endTimeHHmm.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+             data.slotLengthMinutes is number && data.slotLengthMinutes >= 10 && data.slotLengthMinutes <= 120 &&
+             data.holidaysJalali is list && data.holidaysJalali.size() <= 100 &&
+             (data.holidaysJalali.size() == 0 || data.holidaysJalali[0] is string) &&
+             data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+             isValidTs(data.createdAt) && isValidTs(data.updatedAt);
+    }
+
+    function isValidAppointment(data) {
+      return data.childId is string && isValidId(data.childId) &&
+             data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 80 &&
+             data.parentUid is string && data.parentUid.size() >= 1 && data.parentUid.size() <= 128 &&
+             data.parentName is string && data.parentName.size() >= 1 && data.parentName.size() <= 80 &&
+             data.gregorianDate is string && data.gregorianDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.jalaliDate is string && data.jalaliDate.size() >= 8 && data.jalaliDate.size() <= 10 &&
+             data.timeHHmm is string && data.timeHHmm.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+             data.slotKey is string && isValidId(data.slotKey) &&
+             data.slotEpochMillis is number && data.slotEpochMillis > 0 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 120 &&
+             data.status in ['pending', 'confirmed', 'in_visit', 'completed', 'cancelled', 'no_show'] &&
+             (!('demoSeed' in data) || data.demoSeed == null || data.demoSeed is bool) &&
+             isValidTs(data.createdAt) && isValidTs(data.updatedAt);
+    }
+
+    function isValidSlotLock(data) {
+      return data.appointmentId is string && isValidId(data.appointmentId) &&
+             data.parentUid is string && data.parentUid.size() >= 1 && data.parentUid.size() <= 128 &&
+             data.gregorianDate is string && data.gregorianDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.timeHHmm is string && data.timeHHmm.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+             isValidTs(data.createdAt);
+    }
+
+    function isValidVisit(data) {
+      return data.childId is string && isValidId(data.childId) &&
+             data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 80 &&
+             data.parentUid is string && data.parentUid.size() >= 1 && data.parentUid.size() <= 128 &&
+             (!('appointmentId' in data) || data.appointmentId == null || isValidId(data.appointmentId)) &&
+             data.visitGregorian is string && data.visitGregorian.size() == 10 &&
+             data.visitJalali is string && data.visitJalali.size() >= 8 && data.visitJalali.size() <= 10 &&
+             data.symptoms is string && data.symptoms.size() <= 1000 &&
+             data.parentInstructions is string && data.parentInstructions.size() <= 1500 &&
+             data.medicinesText is string && data.medicinesText.size() <= 1000 &&
+             data.doctorName is string && data.doctorName.size() >= 1 && data.doctorName.size() <= 80 &&
+             (!('demoSeed' in data) || data.demoSeed == null || data.demoSeed is bool) &&
+             isValidTs(data.createdAt) && isValidTs(data.updatedAt);
+    }
+
+    function isValidVisitPrivate(data) {
+      return data.visitId is string && isValidId(data.visitId) &&
+             data.childId is string && isValidId(data.childId) &&
+             data.doctorUid is string && data.doctorUid == request.auth.uid &&
+             data.diagnosis is string && data.diagnosis.size() <= 1000 &&
+             data.privateNote is string && data.privateNote.size() <= 2000 &&
+             (!('demoSeed' in data) || data.demoSeed == null || data.demoSeed is bool) &&
+             isValidTs(data.createdAt) && isValidTs(data.updatedAt);
+    }
+
+    function isValidReminder(data) {
+      return data.parentUid is string && data.parentUid.size() >= 1 && data.parentUid.size() <= 128 &&
+             (!('childId' in data) || data.childId == null || isValidId(data.childId)) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+             data.reminderType in ['appointment', 'vaccine', 'general'] &&
+             data.dueJalali is string && data.dueJalali.size() <= 10 &&
+             data.readFlag is bool &&
+             (!('demoSeed' in data) || data.demoSeed == null || data.demoSeed is bool) &&
+             isValidTs(data.createdAt) && isValidTs(data.updatedAt);
+    }
+
+    // ---- /userRoles/{uid} ----
+    // Demo role picker: signed-in user manages their own active role document.
+    // All cross-role data access across clinic collections is strictly enforced below.
+    match /userRoles/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isStaff());
+      allow list: if isStaff();
+      allow create: if isSignedIn() && isValidId(uid) && request.auth.uid == uid &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().keys().hasAll(['uid', 'role', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'role', 'displayName', 'email', 'demoParentKey', 'createdAt', 'updatedAt']) &&
+                       isValidUserRole(incoming());
+      allow update: if isSignedIn() && isValidId(uid) && request.auth.uid == uid &&
+                       isValidUserRole(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'email', 'demoParentKey', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---- /children/{childId} ----
+    match /children/{childId} {
+      allow get: if isSignedIn() && isValidId(childId) && (resource == null || isStaff() || existing().parentUid == request.auth.uid);
+      allow list: if isSignedIn() && (isStaff() || existing().parentUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(childId) &&
+                       incoming().keys().hasAll(['parentUid', 'parentName', 'name', 'sex', 'birthGregorian', 'birthJalali', 'bloodType', 'allergies', 'chronicConditions', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['parentUid', 'parentName', 'name', 'sex', 'birthGregorian', 'birthJalali', 'bloodType', 'allergies', 'chronicConditions', 'demoSeed', 'demoParentKey', 'createdAt', 'updatedAt']) &&
+                       isValidChild(incoming()) &&
+                       (incoming().parentUid == request.auth.uid || (isDoctor() && incoming().demoSeed == true));
+      allow update: if isSignedIn() && isValidId(childId) &&
+                       isValidChild(incoming()) &&
+                       incoming().parentUid == existing().parentUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().parentUid == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['parentName', 'name', 'sex', 'birthGregorian', 'birthJalali', 'bloodType', 'allergies', 'chronicConditions', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(childId) && existing().parentUid == request.auth.uid;
+    }
+
+    // ---- /growthRecords/{recordId} ----
+    // Secretary strictly denied.
+    match /growthRecords/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (resource == null || isDoctor() || existing().parentUid == request.auth.uid);
+      allow list: if isSignedIn() && (isDoctor() || existing().parentUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(recordId) &&
+                       incoming().keys().hasAll(['childId', 'parentUid', 'recordedGregorian', 'recordedJalali', 'ageMonths', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['childId', 'parentUid', 'recordedGregorian', 'recordedJalali', 'ageMonths', 'weightKg', 'heightCm', 'headCm', 'note', 'demoSeed', 'createdAt', 'updatedAt']) &&
+                       isValidGrowthRecord(incoming()) &&
+                       (
+                         (incoming().parentUid == request.auth.uid &&
+                          exists(/databases/$(database)/documents/children/$(incoming().childId)) &&
+                          get(/databases/$(database)/documents/children/$(incoming().childId)).data.parentUid == request.auth.uid) ||
+                         (isDoctor() && incoming().demoSeed == true)
+                       );
+      allow update: if isSignedIn() && isValidId(recordId) &&
+                       isValidGrowthRecord(incoming()) &&
+                       incoming().parentUid == existing().parentUid &&
+                       incoming().childId == existing().childId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (existing().parentUid == request.auth.uid || isDoctor()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['recordedGregorian', 'recordedJalali', 'ageMonths', 'weightKg', 'heightCm', 'headCm', 'note', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(recordId) && (existing().parentUid == request.auth.uid || isDoctor());
+    }
+
+    // ---- /vaccineTemplates/{vaccineId} ----
+    // Editable only by Doctor. Readable by all signed-in users.
+    match /vaccineTemplates/{vaccineId} {
+      allow get: if isSignedIn() && isValidId(vaccineId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(vaccineId) && isDoctor() &&
+                       incoming().keys().hasAll(['name', 'targetAgeMonths', 'doseLabel', 'description', 'sortOrder', 'sampleData', 'verifiedByDoctor', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'targetAgeMonths', 'doseLabel', 'description', 'sortOrder', 'sampleData', 'verifiedByDoctor', 'createdAt', 'updatedAt']) &&
+                       isValidVaccineTemplate(incoming());
+      allow update: if isSignedIn() && isValidId(vaccineId) && isDoctor() &&
+                       isValidVaccineTemplate(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetAgeMonths', 'doseLabel', 'description', 'sortOrder', 'sampleData', 'verifiedByDoctor', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(vaccineId) && isDoctor();
+    }
+
+    // ---- /vaccineEvents/{eventId} ----
+    // Secretary strictly denied.
+    match /vaccineEvents/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && (resource == null || isDoctor() || existing().parentUid == request.auth.uid);
+      allow list: if isSignedIn() && (isDoctor() || existing().parentUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(eventId) &&
+                       incoming().keys().hasAll(['childId', 'parentUid', 'vaccineId', 'completed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['childId', 'parentUid', 'vaccineId', 'completed', 'completedJalali', 'completedGregorian', 'note', 'createdAt', 'updatedAt']) &&
+                       isValidVaccineEvent(incoming()) &&
+                       (incoming().parentUid == request.auth.uid || isDoctor());
+      allow update: if isSignedIn() && isValidId(eventId) &&
+                       isValidVaccineEvent(incoming()) &&
+                       incoming().childId == existing().childId &&
+                       incoming().parentUid == existing().parentUid &&
+                       incoming().vaccineId == existing().vaccineId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (existing().parentUid == request.auth.uid || isDoctor()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'completedJalali', 'completedGregorian', 'note', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(eventId) && (existing().parentUid == request.auth.uid || isDoctor());
+    }
+
+    // ---- /clinicConfig/{docId} ----
+    match /clinicConfig/{docId} {
+      allow get: if isSignedIn() && docId == 'settings';
+      allow list: if false;
+      allow create: if isSignedIn() && docId == 'settings' && isStaff() &&
+                       incoming().keys().hasAll(['clinicName', 'doctorName', 'workingDays', 'startTimeHHmm', 'endTimeHHmm', 'slotLengthMinutes', 'holidaysJalali', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['clinicName', 'doctorName', 'workingDays', 'startTimeHHmm', 'endTimeHHmm', 'slotLengthMinutes', 'holidaysJalali', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+                       isValidClinicSettings(incoming());
+      allow update: if isSignedIn() && docId == 'settings' && isStaff() &&
+                       isValidClinicSettings(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['clinicName', 'doctorName', 'workingDays', 'startTimeHHmm', 'endTimeHHmm', 'slotLengthMinutes', 'holidaysJalali', 'updatedByUid', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---- /appointments/{appointmentId} ----
+    // Enforces no past-date booking & atomic slot lock synchronization.
+    match /appointments/{appointmentId} {
+      allow get: if isSignedIn() && isValidId(appointmentId) && (resource == null || isStaff() || existing().parentUid == request.auth.uid);
+      allow list: if isSignedIn() && (isStaff() || existing().parentUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(appointmentId) &&
+                       incoming().keys().hasAll(['childId', 'childName', 'parentUid', 'parentName', 'gregorianDate', 'jalaliDate', 'timeHHmm', 'slotKey', 'slotEpochMillis', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['childId', 'childName', 'parentUid', 'parentName', 'gregorianDate', 'jalaliDate', 'timeHHmm', 'slotKey', 'slotEpochMillis', 'reason', 'status', 'demoSeed', 'createdAt', 'updatedAt']) &&
+                       isValidAppointment(incoming()) &&
+                       (incoming().parentUid == request.auth.uid || isStaff()) &&
+                       (
+                         // Historical seeded sample records (completed/cancelled) allowed for doctor/parent owner seed only
+                         (incoming().demoSeed == true && incoming().status in ['completed', 'cancelled'] && (isDoctor() || incoming().parentUid == request.auth.uid)) ||
+                         // Live bookings: MUST be in the future AND MUST hold an atomic slotLock
+                         (
+                           incoming().status in ['pending', 'confirmed'] &&
+                           incoming().slotEpochMillis > request.time.toMillis() &&
+                           existsAfter(/databases/$(database)/documents/slotLocks/$(incoming().slotKey)) &&
+                           getAfter(/databases/$(database)/documents/slotLocks/$(incoming().slotKey)).data.appointmentId == appointmentId
+                         )
+                       );
+      allow update: if isSignedIn() && isValidId(appointmentId) &&
+                       isValidAppointment(incoming()) &&
+                       incoming().parentUid == existing().parentUid &&
+                       incoming().childId == existing().childId &&
+                       incoming().createdAt == existing().createdAt &&
+                       !(existing().status in ['completed', 'cancelled', 'no_show']) &&
+                       (
+                         // Parent can cancel or reschedule own appointment
+                         (existing().parentUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['gregorianDate', 'jalaliDate', 'timeHHmm', 'slotKey', 'slotEpochMillis', 'reason', 'status', 'updatedAt']) &&
+                          (
+                            incoming().status == 'cancelled' ||
+                            (incoming().status in ['pending', 'confirmed'] &&
+                             incoming().slotEpochMillis > request.time.toMillis() &&
+                             existsAfter(/databases/$(database)/documents/slotLocks/$(incoming().slotKey)) &&
+                             getAfter(/databases/$(database)/documents/slotLocks/$(incoming().slotKey)).data.appointmentId == appointmentId)
+                          )) ||
+                         // Staff can confirm, move/reschedule, cancel, or update visit status
+                         (isStaff() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['gregorianDate', 'jalaliDate', 'timeHHmm', 'slotKey', 'slotEpochMillis', 'reason', 'status', 'updatedAt']) &&
+                          (
+                            incoming().status in ['cancelled', 'completed', 'no_show', 'in_visit', 'confirmed', 'pending'] &&
+                            (
+                              incoming().slotKey == existing().slotKey ||
+                              (incoming().slotEpochMillis > request.time.toMillis() &&
+                               existsAfter(/databases/$(database)/documents/slotLocks/$(incoming().slotKey)) &&
+                               getAfter(/databases/$(database)/documents/slotLocks/$(incoming().slotKey)).data.appointmentId == appointmentId)
+                            )
+                          ))
+                       );
+      allow delete: if false;
+    }
+
+    // ---- /slotLocks/{slotKey} ----
+    // Enforces zero double-booking atomically in the database.
+    // Anyone signed in can get a lock doc to check slot availability without seeing PII.
+    match /slotLocks/{slotKey} {
+      allow get: if isSignedIn() && isValidId(slotKey);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(slotKey) &&
+                       incoming().keys().hasAll(['appointmentId', 'parentUid', 'gregorianDate', 'timeHHmm', 'createdAt']) &&
+                       incoming().keys().hasOnly(['appointmentId', 'parentUid', 'gregorianDate', 'timeHHmm', 'createdAt']) &&
+                       isValidSlotLock(incoming()) &&
+                       (incoming().parentUid == request.auth.uid || isStaff()) &&
+                       existsAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId)) &&
+                       getAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.slotKey == slotKey;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(slotKey) &&
+                       (existing().parentUid == request.auth.uid || isStaff()) &&
+                       (
+                         !existsAfter(/databases/$(database)/documents/appointments/$(existing().appointmentId)) ||
+                         getAfter(/databases/$(database)/documents/appointments/$(existing().appointmentId)).data.status == 'cancelled' ||
+                         getAfter(/databases/$(database)/documents/appointments/$(existing().appointmentId)).data.slotKey != slotKey
+                       );
+    }
+
+    // ---- /visits/{visitId} ----
+    // Parent-visible visit summaries. Secretary strictly denied.
+    match /visits/{visitId} {
+      allow get: if isSignedIn() && isValidId(visitId) && (resource == null || isDoctor() || existing().parentUid == request.auth.uid);
+      allow list: if isSignedIn() && (isDoctor() || existing().parentUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(visitId) &&
+                       incoming().keys().hasAll(['childId', 'childName', 'parentUid', 'visitGregorian', 'visitJalali', 'symptoms', 'parentInstructions', 'medicinesText', 'doctorName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['childId', 'childName', 'parentUid', 'appointmentId', 'visitGregorian', 'visitJalali', 'symptoms', 'parentInstructions', 'medicinesText', 'doctorName', 'demoSeed', 'createdAt', 'updatedAt']) &&
+                       isValidVisit(incoming()) &&
+                       (isDoctor() || (incoming().demoSeed == true && incoming().parentUid == request.auth.uid));
+      allow update: if isSignedIn() && isValidId(visitId) && isDoctor() &&
+                       isValidVisit(incoming()) &&
+                       incoming().childId == existing().childId &&
+                       incoming().parentUid == existing().parentUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['symptoms', 'parentInstructions', 'medicinesText', 'doctorName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---- /visitPrivate/{visitId} ----
+    // Confidential clinical diagnosis & private notes: DOCTOR ONLY.
+    // Parents and Secretary are STRICTLY DENIED all reads and writes.
+    match /visitPrivate/{visitId} {
+      allow get: if isSignedIn() && isValidId(visitId) && isDoctor();
+      allow list: if isDoctor();
+      allow create: if isSignedIn() && isValidId(visitId) && isDoctor() &&
+                       incoming().keys().hasAll(['visitId', 'childId', 'doctorUid', 'diagnosis', 'privateNote', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['visitId', 'childId', 'doctorUid', 'diagnosis', 'privateNote', 'demoSeed', 'createdAt', 'updatedAt']) &&
+                       isValidVisitPrivate(incoming());
+      allow update: if isSignedIn() && isValidId(visitId) && isDoctor() &&
+                       isValidVisitPrivate(incoming()) &&
+                       incoming().visitId == existing().visitId &&
+                       incoming().childId == existing().childId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['diagnosis', 'privateNote', 'doctorUid', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---- /reminders/{reminderId} ----
+    match /reminders/{reminderId} {
+      allow get: if isSignedIn() && isValidId(reminderId) && (resource == null || isStaff() || existing().parentUid == request.auth.uid);
+      allow list: if isSignedIn() && (isStaff() || existing().parentUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(reminderId) &&
+                       incoming().keys().hasAll(['parentUid', 'title', 'message', 'reminderType', 'dueJalali', 'readFlag', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['parentUid', 'childId', 'title', 'message', 'reminderType', 'dueJalali', 'readFlag', 'demoSeed', 'createdAt', 'updatedAt']) &&
+                       isValidReminder(incoming()) &&
+                       (incoming().parentUid == request.auth.uid || isStaff());
+      allow update: if isSignedIn() && isValidId(reminderId) &&
+                       isValidReminder(incoming()) &&
+                       incoming().parentUid == existing().parentUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().parentUid == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(reminderId) && existing().parentUid == request.auth.uid;
+    }
+  }
+}
